@@ -4,6 +4,10 @@
 
 #ifdef SQLITE3VFS_LOADABLE_EXT
 SQLITE_EXTENSION_INIT1
+
+void init_sqlite3_api(const sqlite3_api_routines *pApi) {
+  sqlite3_api = pApi;
+}
 #endif
 
 extern int goVFSOpen(sqlite3_vfs* vfs, const char * name, sqlite3_file* file, int flags, int *outFlags);
@@ -25,6 +29,7 @@ extern int goVFSUnlock(sqlite3_file*, int eLock);
 extern int goVFSCheckReservedLock(sqlite3_file* file, int *pResOut);
 extern int goVFSSectorSize(sqlite3_file* file);
 extern int goVFSDeviceCharacteristics(sqlite3_file* file);
+extern int goVFSFileControl(sqlite3_file* file, int op, void *pArg);
 
 
 int s3vfsNew(char* name, int maxPathName) {
@@ -143,7 +148,7 @@ int s3vfsDeviceCharacteristics(sqlite3_file* file) {
 }
 
 int s3vfsFileControl(sqlite3_file *pFile, int op, void *pArg){
-  return SQLITE_NOTFOUND;
+  return goVFSFileControl(pFile, op, pArg);
 }
 
 const sqlite3_io_methods s3vfs_io_methods = {

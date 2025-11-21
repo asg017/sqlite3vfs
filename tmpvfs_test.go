@@ -165,3 +165,29 @@ func (tf *TmpFile) SectorSize() int64 {
 func (tf *TmpFile) DeviceCharacteristics() DeviceCharacteristic {
 	return 0
 }
+
+// FileControl provides custom file control operations.
+// This example demonstrates handling a custom PRAGMA statement.
+func (tf *TmpFile) FileControl(op FileControlOp, pArg uintptr) error {
+	if op == FcntlPragma {
+		// Get the pragma name from the argument
+		name := PragmaGetName(pArg)
+
+		// Handle custom "foo" pragma - returns "bar"
+		// Usage: PRAGMA foo  -- returns "bar"
+		if name == "foo" {
+			// Set the result string that will be returned by the PRAGMA
+			PragmaSetResult(pArg, "bar")
+			// Return nil (SQLITE_OK) to indicate we handled this pragma
+			// and SQLite should use our result
+			return nil
+		}
+
+		// Return NotFoundError (SQLITE_NOTFOUND) for unhandled pragmas
+		// so SQLite processes them using built-in handlers
+		return NotFoundError
+	}
+
+	// Return NotFoundError for all other file control operations
+	return NotFoundError
+}

@@ -61,6 +61,13 @@ type File interface {
 	// DeviceCharacteristics returns a bit vector describing behaviors
 	// of the underlying device.
 	DeviceCharacteristics() DeviceCharacteristic
+
+	// FileControl provides a generic interface for custom VFS operations.
+	// The op parameter indicates the operation and pArg is an opaque pointer
+	// for passing additional data. Returns an error if the operation is not
+	// supported or fails. Return SQLITE_NOTFOUND error if the operation is
+	// not recognized.
+	FileControl(op FileControlOp, pArg uintptr) error
 }
 
 type SyncType int
@@ -118,4 +125,51 @@ const (
 	IocapPowersafeOverwrite  DeviceCharacteristic = 0x00001000
 	IocapImmutable           DeviceCharacteristic = 0x00002000
 	IocapBatchAtomic         DeviceCharacteristic = 0x00004000
+)
+
+// https://www.sqlite.org/c3ref/c_fcntl_begin_atomic_write.html
+type FileControlOp int
+
+const (
+	FcntlLockstate           FileControlOp = 1
+	FcntlGetLockproxyfile    FileControlOp = 2
+	FcntlSetLockproxyfile    FileControlOp = 3
+	FcntlLastErrno           FileControlOp = 4
+	FcntlSizeHint            FileControlOp = 5
+	FcntlChunkSize           FileControlOp = 6
+	FcntlFilePointer         FileControlOp = 7
+	FcntlSyncOmitted         FileControlOp = 8
+	FcntlWin32AvRetry        FileControlOp = 9
+	FcntlPersistWal          FileControlOp = 10
+	FcntlOverwrite           FileControlOp = 11
+	FcntlVfsname             FileControlOp = 12
+	FcntlPowersafeOverwrite  FileControlOp = 13
+	FcntlPragma              FileControlOp = 14
+	FcntlBusyhandler         FileControlOp = 15
+	FcntlTempfilename        FileControlOp = 16
+	FcntlMmapSize            FileControlOp = 18
+	FcntlTrace               FileControlOp = 19
+	FcntlHasMoved            FileControlOp = 20
+	FcntlSync                FileControlOp = 21
+	FcntlCommitPhasetwo      FileControlOp = 22
+	FcntlWin32SetHandle      FileControlOp = 23
+	FcntlWalBlock            FileControlOp = 24
+	FcntlZipvfs              FileControlOp = 25
+	FcntlRbuRbu              FileControlOp = 26
+	FcntlVfsPointer          FileControlOp = 27
+	FcntlJournalPointer      FileControlOp = 28
+	FcntlWin32GetHandle      FileControlOp = 29
+	FcntlPdbPdb              FileControlOp = 30
+	FcntlBeginAtomicWrite    FileControlOp = 31
+	FcntlCommitAtomicWrite   FileControlOp = 32
+	FcntlRollbackAtomicWrite FileControlOp = 33
+	FcntlLockTimeout         FileControlOp = 34
+	FcntlDataVersion         FileControlOp = 35
+	FcntlSizeLimitLimit      FileControlOp = 36
+	FcntlCksmVfsName         FileControlOp = 37
+	FcntlReserveBytes        FileControlOp = 38
+	FcntlCkptStart           FileControlOp = 39
+	FcntlExternalReader      FileControlOp = 40
+	FcntlCkptDone            FileControlOp = 41
+	FcntlResetCache          FileControlOp = 42
 )

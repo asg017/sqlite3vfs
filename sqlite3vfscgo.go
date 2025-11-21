@@ -4,6 +4,23 @@ package sqlite3vfs
    #include "sqlite3vfs.h"
    #include <string.h>
    #include <stdlib.h>
+
+   // Helper functions for pragma handling
+   static inline char* getPragmaName(char** pragmaArgs) {
+       if (pragmaArgs == NULL) return NULL;
+       return pragmaArgs[1];
+   }
+
+   static inline char* getPragmaArg(char** pragmaArgs) {
+       if (pragmaArgs == NULL) return NULL;
+       return pragmaArgs[2];
+   }
+
+   static inline void setPragmaResult(char** pragmaArgs, char* result) {
+       if (pragmaArgs != NULL && result != NULL) {
+           pragmaArgs[0] = result;
+       }
+   }
 */
 import "C"
 
@@ -429,14 +446,90 @@ func goVFSDeviceCharacteristics(cfile *C.sqlite3_file) C.int {
 	return C.int(file.DeviceCharacteristics())
 }
 
+//export goVFSFileControl
+func goVFSFileControl(cfile *C.sqlite3_file, op C.int, pArg unsafe.Pointer) C.int {
+	s3vfsFile := (*C.s3vfsFile)(unsafe.Pointer(cfile))
+
+	fileID := uint64(s3vfsFile.id)
+
+	fileMux.Lock()
+	file := fileMap[fileID]
+	fileMux.Unlock()
+
+	if file == nil {
+		return C.int(NotFoundError.code)
+	}
+
+	err := file.FileControl(FileControlOp(op), uintptr(pArg))
+	return errToC(err)
+}
+
 func vfsFromC(cvfs *C.sqlite3_vfs) ExtendedVFSv1 {
 	vfsName := C.GoString(cvfs.zName)
 	return vfsMap[vfsName]
 }
 
 func errToC(err error) C.int {
+	if err == nil {
+		return C.SQLITE_OK
+	}
 	if e, ok := err.(sqliteError); ok {
 		return C.int(e.code)
 	}
 	return C.int(GenericError.code)
+}
+
+// PragmaGetName returns the pragma name from the pArg passed to FileControl
+// when op is FcntlPragma. Returns empty string if pArg is invalid.
+func PragmaGetName(pArg uintptr) string {
+	if pArg == 0 {
+		return ""
+	}
+	// pArg is a char** array where:
+	// [0] = result (output)
+	// [1] = pragma name
+	// [2] = pragma argument (or NULL)
+	pragmaArgs := (**C.char)(unsafe.Pointer(pArg))
+	if pragmaArgs == nil {
+		return ""
+	}
+	// Get the pragma name (second element)
+	namePtr := C.getPragmaName(pragmaArgs)
+	if namePtr == nil {
+		return ""
+	}
+	return C.GoString(namePtr)
+}
+
+// PragmaGetArg returns the pragma argument from the pArg passed to FileControl
+// when op is FcntlPragma. Returns empty string if there's no argument.
+func PragmaGetArg(pArg uintptr) string {
+	if pArg == 0 {
+		return ""
+	}
+	pragmaArgs := (**C.char)(unsafe.Pointer(pArg))
+	if pragmaArgs == nil {
+		return ""
+	}
+	// Get the pragma argument (third element)
+	argPtr := C.getPragmaArg(pragmaArgs)
+	if argPtr == nil {
+		return ""
+	}
+	return C.GoString(argPtr)
+}
+
+// PragmaSetResult sets the result string for a pragma. The result will be
+// returned as the value of the PRAGMA statement.
+func PragmaSetResult(pArg uintptr, result string) {
+	if pArg == 0 {
+		return
+	}
+	pragmaArgs := (**C.char)(unsafe.Pointer(pArg))
+	if pragmaArgs == nil {
+		return
+	}
+	// Allocate C string for the result
+	cResult := C.CString(result)
+	C.setPragmaResult(pragmaArgs, cResult)
 }
